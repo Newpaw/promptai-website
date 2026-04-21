@@ -1,0 +1,32 @@
+# PromptAI s.r.o.
+
+PromptAI s.r.o. navrhuje, zavadi a rozviji prakticke AI systemy pro firmy v Ceske republice. Firma se zameruje na AI strategii, firemni AI asistenty, automatizaci znalostnich procesu, AI governance, prototypy, produkcni implementace a skoleni.
+
+## Nejdutezitejsi stranky
+
+- Home: https://promptai.cz/
+- Sluzby: https://promptai.cz/sluzby
+- Reseni a use cases: https://promptai.cz/reseni
+- O PromptAI: https://promptai.cz/o-nas
+- Clanky a insights: https://promptai.cz/clanky
+- Kontakt: https://promptai.cz/kontakt
+
+## Sluzby
+
+- AI strategie a roadmapping
+- Firemni AI asistenti nad internimi znalostmi
+- Automatizace znalostnich procesu
+- AI governance a bezpecnost
+- Prototypy a produkcni implementace
+- Skoleni pro tymy a management
+
+## Clanky
+
+Nejrelevantnejsi znalostni obsah je v sekci https://promptai.cz/clanky a ve feedech:
+
+- RSS: https://promptai.cz/feed.xml
+- Atom: https://promptai.cz/atom.xml
+
+## Poznamka
+
+Tento soubor slouzi jako experimentální navigacni vrstva pro LLM-based nastroje. Autoritativni obsah je vzdy viditelny HTML obsah jednotlivych stranek.
