@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { audit } from "@/lib/api/audit";
+import { getAdminSessionFromRequest } from "@/lib/admin/auth";
 
 type ApiKeyConfig = {
   key: string;
@@ -42,7 +43,14 @@ function parseKeys(): ApiKeyConfig[] {
     entries.push({
       key: legacy,
       label: "legacy-key",
-      scopes: new Set(["articles:write", "articles:publish", "articles:delete"])
+      scopes: new Set([
+        "articles:read",
+        "articles:write",
+        "articles:publish",
+        "articles:delete",
+        "media:read",
+        "media:write"
+      ])
     });
   }
   return entries.filter((entry) => entry.key.length >= 24);
@@ -108,6 +116,18 @@ export async function requireArticleAuth(req: NextRequest, scope: string, body =
     return { error: NextResponse.json({ error: "IP address is not allowed" }, { status: 403 }) };
   }
 
+  const adminSession = getAdminSessionFromRequest(req);
+  if (adminSession) {
+    const headers: Record<string, string> = {
+      "X-Admin-Session": "active"
+    };
+    return {
+      actor: `admin:${adminSession.username}`,
+      ip,
+      headers
+    };
+  }
+
   const keys = parseKeys();
   const match = keys.find((entry) => sameSecret(entry.key, apiKey));
   if (!match) {
@@ -141,11 +161,12 @@ export async function requireArticleAuth(req: NextRequest, scope: string, body =
     return { error: NextResponse.json({ error: "Invalid request signature" }, { status: 401 }) };
   }
 
+  const headers: Record<string, string> = {
+    "X-RateLimit-Remaining": String(limit.remaining)
+  };
   return {
     actor: match.label,
     ip,
-    headers: {
-      "X-RateLimit-Remaining": String(limit.remaining)
-    }
+    headers
   };
 }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Article } from "@/lib/articles";
 import { readRuntimeArticles, writeRuntimeArticles } from "@/lib/articles";
 import type { ArticlePatchPayload, ArticlePayload } from "@/lib/api/schema";
+import { validateArticleCanPublish } from "@/lib/api/schema";
 
 function now() {
   return new Date().toISOString();
@@ -40,6 +41,14 @@ export async function updateArticle(id: string, payload: ArticlePatchPayload) {
     updatedAt: now(),
     canonicalUrl: payload.canonicalUrl || (payload.slug ? `/clanky/${payload.slug}` : articles[index].canonicalUrl)
   };
+  if (article.status === "published") {
+    const issues = validateArticleCanPublish(article);
+    if (issues.length) {
+      const error = new Error("VALIDATION_FAILED");
+      Object.assign(error, { issues });
+      throw error;
+    }
+  }
   articles[index] = article;
   await writeRuntimeArticles(articles);
   return article;
@@ -61,6 +70,12 @@ export async function publishArticle(id: string) {
     updatedAt: timestamp,
     noindex: false
   };
+  const issues = validateArticleCanPublish(article);
+  if (issues.length) {
+    const error = new Error("VALIDATION_FAILED");
+    Object.assign(error, { issues });
+    throw error;
+  }
   articles[index] = article;
   await writeRuntimeArticles(articles);
   return article;

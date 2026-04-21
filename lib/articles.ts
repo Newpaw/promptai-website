@@ -1,6 +1,5 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { seedArticles } from "@/content/articles";
+import { getDb } from "@/lib/db";
 
 export type ArticleStatus = "draft" | "published" | "archived";
 
@@ -34,27 +33,126 @@ export type Article = {
 export type RuntimeArticleInput = Omit<Article, "id" | "updatedAt"> &
   Partial<Pick<Article, "id" | "updatedAt">>;
 
-const dataDir = path.join(process.cwd(), ".data");
-const articleStorePath = path.join(dataDir, "articles.json");
+type ArticleRow = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  seo_title: string;
+  meta_description: string;
+  cover_image: string | null;
+  body: string;
+  author: string;
+  tags_json: string;
+  category: string;
+  status: ArticleStatus;
+  featured: number;
+  published_at: string | null;
+  updated_at: string;
+  canonical_url: string | null;
+  og_image: string | null;
+  faq_items_json: string | null;
+  noindex: number;
+};
 
-async function ensureDataDir() {
-  await fs.mkdir(dataDir, { recursive: true });
+function rowToArticle(row: ArticleRow): Article {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    excerpt: row.excerpt,
+    seoTitle: row.seo_title,
+    metaDescription: row.meta_description,
+    coverImage: row.cover_image || undefined,
+    body: row.body,
+    author: row.author,
+    tags: JSON.parse(row.tags_json) as string[],
+    category: row.category,
+    status: row.status,
+    featured: Boolean(row.featured),
+    publishedAt: row.published_at || undefined,
+    updatedAt: row.updated_at,
+    canonicalUrl: row.canonical_url || undefined,
+    ogImage: row.og_image || undefined,
+    faqItems: row.faq_items_json ? (JSON.parse(row.faq_items_json) as FaqItem[]) : undefined,
+    noindex: Boolean(row.noindex)
+  };
+}
+
+function articleToDbParams(article: Article) {
+  return {
+    id: article.id,
+    title: article.title,
+    slug: article.slug,
+    excerpt: article.excerpt,
+    seo_title: article.seoTitle,
+    meta_description: article.metaDescription,
+    cover_image: article.coverImage || null,
+    body: article.body,
+    author: article.author,
+    tags_json: JSON.stringify(article.tags),
+    category: article.category,
+    status: article.status,
+    featured: article.featured ? 1 : 0,
+    published_at: article.publishedAt || null,
+    updated_at: article.updatedAt,
+    canonical_url: article.canonicalUrl || null,
+    og_image: article.ogImage || null,
+    faq_items_json: article.faqItems ? JSON.stringify(article.faqItems) : null,
+    noindex: article.noindex ? 1 : 0
+  };
 }
 
 export async function readRuntimeArticles(): Promise<Article[]> {
-  try {
-    const raw = await fs.readFile(articleStorePath, "utf8");
-    const parsed = JSON.parse(raw) as Article[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
+  const rows = getDb()
+    .prepare("SELECT * FROM runtime_articles ORDER BY COALESCE(published_at, updated_at) DESC")
+    .all() as ArticleRow[];
+  return rows.map(rowToArticle);
 }
 
 export async function writeRuntimeArticles(articles: Article[]) {
-  await ensureDataDir();
-  await fs.writeFile(articleStorePath, `${JSON.stringify(articles, null, 2)}\n`, "utf8");
+  const database = getDb();
+  const replace = database.prepare(`
+    INSERT INTO runtime_articles (
+      id, title, slug, excerpt, seo_title, meta_description, cover_image, body, author,
+      tags_json, category, status, featured, published_at, updated_at, canonical_url,
+      og_image, faq_items_json, noindex
+    )
+    VALUES (
+      @id, @title, @slug, @excerpt, @seo_title, @meta_description, @cover_image, @body, @author,
+      @tags_json, @category, @status, @featured, @published_at, @updated_at, @canonical_url,
+      @og_image, @faq_items_json, @noindex
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      title = excluded.title,
+      slug = excluded.slug,
+      excerpt = excluded.excerpt,
+      seo_title = excluded.seo_title,
+      meta_description = excluded.meta_description,
+      cover_image = excluded.cover_image,
+      body = excluded.body,
+      author = excluded.author,
+      tags_json = excluded.tags_json,
+      category = excluded.category,
+      status = excluded.status,
+      featured = excluded.featured,
+      published_at = excluded.published_at,
+      updated_at = excluded.updated_at,
+      canonical_url = excluded.canonical_url,
+      og_image = excluded.og_image,
+      faq_items_json = excluded.faq_items_json,
+      noindex = excluded.noindex
+  `);
+  const ids = new Set(articles.map((article) => article.id));
+  const transaction = database.transaction(() => {
+    for (const article of articles) replace.run(articleToDbParams(article));
+    for (const row of database.prepare("SELECT id FROM runtime_articles").all() as { id: string }[]) {
+      if (!ids.has(row.id)) {
+        database.prepare("DELETE FROM runtime_articles WHERE id = ?").run(row.id);
+      }
+    }
+  });
+  transaction();
 }
 
 export async function getAllArticles() {

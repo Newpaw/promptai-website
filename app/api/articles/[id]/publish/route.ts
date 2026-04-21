@@ -15,6 +15,7 @@ function revalidateArticleSurfaces(slug?: string) {
   if (slug) revalidatePath(`/clanky/${slug}`);
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");
+  revalidatePath("/atom.xml");
 }
 
 export async function POST(req: NextRequest, context: RouteContext) {
@@ -32,7 +33,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const message = error instanceof Error ? error.message : "Invalid request";
     const status = message === "NOT_FOUND" ? 404 : 422;
     await audit({ type: "article.publish_failed", status, actor: auth.actor, ip: auth.ip, articleId: id, message });
-    return NextResponse.json({ error: status === 404 ? "Article not found" : "Could not publish article" }, { status });
+    const issues = (error as { issues?: { path: string; message: string }[] }).issues;
+    return NextResponse.json(
+      {
+        error: status === 404 ? "Article not found" : "Article is not ready to publish",
+        issues
+      },
+      { status }
+    );
   }
 }
 

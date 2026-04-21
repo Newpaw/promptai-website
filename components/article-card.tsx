@@ -4,21 +4,32 @@ import type { Article } from "@/lib/articles";
 import { articlePath } from "@/lib/articles";
 import { formatDate } from "@/lib/url";
 import { Card } from "@/components/ui";
+import { isVideoUrl } from "@/lib/media-utils";
 
 export function ArticleCard({ article, priority = false }: { article: Article; priority?: boolean }) {
   return (
     <Card className="overflow-hidden p-0">
       {article.coverImage ? (
-        <Link href={articlePath(article)} className="block overflow-hidden">
-          <Image
+        isVideoUrl(article.coverImage) ? (
+          <video
             src={article.coverImage}
-            alt={`Vizual k clanku: ${article.title}`}
-            width={960}
-            height={540}
-            priority={priority}
-            className="aspect-video w-full object-cover opacity-86 transition duration-500 hover:scale-[1.025]"
+            className="aspect-video w-full bg-black object-cover opacity-86"
+            preload="metadata"
+            muted
+            playsInline
           />
-        </Link>
+        ) : (
+          <Link href={articlePath(article)} className="block overflow-hidden">
+            <Image
+              src={article.coverImage}
+              alt={`Vizual k clanku: ${article.title}`}
+              width={960}
+              height={540}
+              priority={priority}
+              className="aspect-video w-full object-cover opacity-86 transition duration-500 hover:scale-[1.025]"
+            />
+          </Link>
+        )
       ) : null}
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs text-white/52">

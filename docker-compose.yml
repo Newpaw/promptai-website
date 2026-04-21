@@ -1,0 +1,32 @@
+services:
+  web:
+    build:
+      context: .
+    image: promptai-website:local
+    container_name: promptai-website
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      PROMPTAI_DATA_DIR: /app/.data
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-replace-with-strong-initial-password}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-replace-with-at-least-32-random-characters}
+      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-false}
+      ARTICLE_API_KEYS: ${ARTICLE_API_KEYS:-replace-with-long-random-key:articles:read,articles:write,articles:publish,articles:delete,media:read,media:write}
+      ARTICLE_RATE_LIMIT_WINDOW_MS: ${ARTICLE_RATE_LIMIT_WINDOW_MS:-60000}
+      ARTICLE_RATE_LIMIT_MAX: ${ARTICLE_RATE_LIMIT_MAX:-60}
+      ARTICLE_HMAC_SECRET: ${ARTICLE_HMAC_SECRET:-}
+      ARTICLE_ALLOWED_IPS: ${ARTICLE_ALLOWED_IPS:-}
+    volumes:
+      - promptai-data:/app/.data
+      - promptai-uploads:/app/public/uploads
+
+volumes:
+  promptai-data:
+    name: promptai-data
+  promptai-uploads:
+    name: promptai-uploads

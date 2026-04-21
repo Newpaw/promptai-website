@@ -1,0 +1,14 @@
+node_modules
+.next
+.data
+.runtime-data
+public/uploads/*
+!public/uploads/.gitkeep
+.env
+.env.*
+!.env.example
+coverage
+*.log
+.git
+.gitignore
+README.md

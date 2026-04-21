@@ -9,6 +9,7 @@ import { Container, Section } from "@/components/ui";
 import { getAuthorBySlug } from "@/content/authors";
 import { articlePath, getArticleBySlug, getPublishedArticles, getRelatedArticles } from "@/lib/articles";
 import { renderMarkdownToHtml } from "@/lib/markdown";
+import { isVideoUrl } from "@/lib/media-utils";
 import { absoluteUrl, formatDate } from "@/lib/url";
 import { articleSchema, breadcrumbSchema, faqSchema } from "@/lib/structured-data";
 
@@ -103,14 +104,23 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           </div>
           {article.coverImage ? (
             <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded-lg border border-white/10">
-              <Image
-                src={article.coverImage}
-                alt={`Vizual k clanku ${article.title}`}
-                fill
-                sizes="(min-width: 1024px) 1024px, 100vw"
-                priority
-                className="object-cover"
-              />
+              {isVideoUrl(article.coverImage) ? (
+                <video
+                  src={article.coverImage}
+                  className="h-full w-full bg-black object-contain"
+                  controls
+                  preload="metadata"
+                />
+              ) : (
+                <Image
+                  src={article.coverImage}
+                  alt={`Vizual k clanku ${article.title}`}
+                  fill
+                  sizes="(min-width: 1024px) 1024px, 100vw"
+                  priority
+                  className="object-cover"
+                />
+              )}
             </div>
           ) : null}
         </Container>

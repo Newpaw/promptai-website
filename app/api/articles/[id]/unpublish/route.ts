@@ -15,6 +15,7 @@ function revalidateArticleSurfaces(slug?: string) {
   if (slug) revalidatePath(`/clanky/${slug}`);
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");
+  revalidatePath("/atom.xml");
 }
 
 export async function POST(req: NextRequest, context: RouteContext) {

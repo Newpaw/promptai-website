@@ -1,9 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
 import { audit } from "@/lib/api/audit";
 import { archiveArticle, updateArticle } from "@/lib/api/articles-service";
-import { articlePatchSchema, sanitizePayload } from "@/lib/api/schema";
+import { articlePatchSchema, formatZodIssues, sanitizePayload } from "@/lib/api/schema";
 import { requireArticleAuth } from "@/lib/api/security";
+import { getAllArticles, readRuntimeArticles } from "@/lib/articles";
 
 export const runtime = "nodejs";
 
@@ -12,7 +14,7 @@ type RouteContext = {
 };
 
 function methodNotAllowed() {
-  return NextResponse.json({ error: "Method not allowed" }, { status: 405, headers: { Allow: "PUT, DELETE" } });
+  return NextResponse.json({ error: "Method not allowed" }, { status: 405, headers: { Allow: "GET, PUT, DELETE" } });
 }
 
 function revalidateArticleSurfaces(slug?: string) {
@@ -20,10 +22,18 @@ function revalidateArticleSurfaces(slug?: string) {
   if (slug) revalidatePath(`/clanky/${slug}`);
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");
+  revalidatePath("/atom.xml");
 }
 
-export async function GET() {
-  return methodNotAllowed();
+export async function GET(req: NextRequest, context: RouteContext) {
+  const { id } = await context.params;
+  const auth = await requireArticleAuth(req, "articles:read");
+  if ("error" in auth) return auth.error;
+
+  const article = (await getAllArticles()).find((item) => item.id === id);
+  if (!article) return NextResponse.json({ error: "Article not found" }, { status: 404 });
+  const runtimeIds = new Set((await readRuntimeArticles()).map((item) => item.id));
+  return NextResponse.json({ article: { ...article, readonly: !runtimeIds.has(article.id) } }, { headers: auth.headers });
 }
 
 export async function PUT(req: NextRequest, context: RouteContext) {
@@ -43,7 +53,20 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const message = error instanceof Error ? error.message : "Invalid request";
     const status = message === "NOT_FOUND" ? 404 : message === "SLUG_EXISTS" ? 409 : message.includes("JSON") ? 400 : 422;
     await audit({ type: "article.update_failed", status, actor: auth.actor, ip: auth.ip, articleId: id, message });
-    return NextResponse.json({ error: status === 404 ? "Article not found" : "Invalid article payload" }, { status });
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: "Invalid article payload", issues: formatZodIssues(error) },
+        { status: 422 }
+      );
+    }
+    const issues = (error as { issues?: { path: string; message: string }[] }).issues;
+    return NextResponse.json(
+      {
+        error: status === 404 ? "Article not found" : "Invalid article payload",
+        issues
+      },
+      { status }
+    );
   }
 }
 
